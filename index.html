@@ -326,7 +326,8 @@
     .invalid-opt { color: #dc2626; font-weight: bold; }
 
     .badge-new { position: absolute; top: -10px; left: -10px; background-color: #10b981; color: white; font-size: 0.6em; font-weight: 800; padding: 3px 7px; border-radius: 4px; z-index: 25; box-shadow: 0 2px 4px rgba(0,0,0,0.2); text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid #059669; }
-
+    .badge-incorporated { background-color: #3b82f6; border-color: #2563eb; }
+    
     .subject-card.highlight-req { border: 3.5px solid var(--highlight-req) !important; background-color: #fef2f2 !important; color: #0f172a !important; box-shadow: 0 0 10px rgba(239, 68, 68, 0.4) !important; border-radius: 8px !important;}
     .subject-card.highlight-req * { color: #0f172a !important; }
     .subject-card.highlight-next { border: 3.5px solid var(--highlight-next) !important; background-color: #ecfdf5 !important; color: #0f172a !important; box-shadow: 0 0 10px rgba(16, 185, 129, 0.4) !important; border-radius: 8px !important; }
@@ -411,6 +412,7 @@
     body.accessible-mode .btn-add:hover { background-color: #005f96; }
     body.accessible-mode #btn-export-excel { color: #0072B2 !important; border-color: #0072B2 !important; }
     body.accessible-mode .badge-new { background-color: #0072B2; border-color: #005f96; }
+    body.accessible-mode .badge-incorporated { background-color: #475569; border-color: #334155; }
     
     /* Panel Analítico */
     body.accessible-mode .status-ok { background: #e0f2fe; color: #0072B2; }
@@ -474,6 +476,7 @@
        <h3>Configuración</h3>
        <label class="config-label">Duración de la carrera 
            <select id="conf-semesters" onchange="updateConfig()">
+               <option value="10">10 Semestres</option>
                <option value="9">9 Semestres</option>
                <option value="8">8 Semestres</option>
            </select>
@@ -601,7 +604,11 @@
       <p style="font-size: 0.9em; color: #475569; line-height: 1.4;">Esta malla no tiene una carrera base asignada o fue creada desde cero. Por favor, selecciona con qué carrera deseas asociarla para continuar:</p>
       <div class="form-group">
         <label>Carrera de comparación:</label>
-        <select id="modal-career-select"></select>
+        <select id="modal-career-select" onchange="toggleNewCareerInput()"></select>
+      </div>
+      <div class="form-group" id="new-career-name-group" style="display: none;">
+        <label>Nombre de la nueva carrera:</label>
+        <input type="text" id="modal-new-career-name" placeholder="Ej: INGENIERÍA EN..." style="text-transform: uppercase;">
       </div>
       <div class="modal-actions">
         <button onclick="closeCareerModal()">Cancelar</button>
@@ -794,7 +801,7 @@
           <option value="L200-1">NIVEL 200 - I</option><option value="L200-2">NIVEL 200 - II</option>
           <option value="L300-1">NIVEL 300 - I</option><option value="L300-2">NIVEL 300 - II</option>
           <option value="L400-1">NIVEL 400 - I</option><option value="L400-2">NIVEL 400 - II</option>
-          <option value="L500-1" id="opt-l500">NIVEL 500 - I</option>
+          <option value="L500-1" id="opt-l500-1">NIVEL 500 - I</option><option value="L500-2" id="opt-l500-2">NIVEL 500 - II</option>
         </select>
       </div>
 
@@ -805,7 +812,7 @@
           <option value="L200-1">NIVEL 200 - I</option><option value="L200-2">NIVEL 200 - II</option>
           <option value="L300-1">NIVEL 300 - I</option><option value="L300-2">NIVEL 300 - II</option>
           <option value="L400-1">NIVEL 400 - I</option><option value="L400-2">NIVEL 400 - II</option>
-          <option value="L500-1" id="opt-l500-2">NIVEL 500 - I</option>
+          <option value="L500-1" id="opt-2-l500-1">NIVEL 500 - I</option><option value="L500-2" id="opt-2-l500-2">NIVEL 500 - II</option>
         </select>
       </div>
 
@@ -848,7 +855,7 @@
         { "id": "L200-1", "name": "NIVEL 200 - I" }, { "id": "L200-2", "name": "NIVEL 200 - II" },
         { "id": "L300-1", "name": "NIVEL 300 - I" }, { "id": "L300-2", "name": "NIVEL 300 - II" },
         { "id": "L400-1", "name": "NIVEL 400 - I" }, { "id": "L400-2", "name": "NIVEL 400 - II" },
-        { "id": "L500-1", "name": "NIVEL 500 - I" }
+        { "id": "L500-1", "name": "NIVEL 500 - I" }, { "id": "L500-2", "name": "NIVEL 500 - II" }
       ],
       "subjects": [], "connections": []
     };
@@ -866,7 +873,7 @@
         "PROYECTO INTEGRADOR": "Unidad de Integración Curricular" 
     };
 
-    const niceSemesterNames = ['SEMESTRE I', 'SEMESTRE II', 'SEMESTRE III', 'SEMESTRE IV', 'SEMESTRE V', 'SEMESTRE VI', 'SEMESTRE VII', 'SEMESTRE VIII', 'SEMESTRE IX'];
+    const niceSemesterNames = ['SEMESTRE I', 'SEMESTRE II', 'SEMESTRE III', 'SEMESTRE IV', 'SEMESTRE V', 'SEMESTRE VI', 'SEMESTRE VII', 'SEMESTRE VIII', 'SEMESTRE IX', 'SEMESTRE X'];
     const allowedCombinations = ["1/1/1", "2/0/1", "4/0/2", "2/0/4", "2/1/3", "2/2/2", "3/1/2", "3/0/3", "3/0/6", "0/0/6", "3/1/5", "3/2/4", "4/0/5", "4/1/4", "0/0/9", "4/0/8", "4/1/7", "5/0/7", "0/0/15", "0/0/3", "0/0/12"];
     const periodDisplayNames = {
       "L100-1": "Periodo Académico 1",
@@ -877,7 +884,8 @@
       "L300-2": "Periodo Académico 6",
       "L400-1": "Periodo Académico 7",
       "L400-2": "Periodo Académico 8",
-      "L500-1": "Periodo Académico 9"
+      "L500-1": "Periodo Académico 9",
+      "L500-2": "Periodo Académico 10"
     };
 
     function isValidCombination(compStr) {
@@ -951,19 +959,46 @@
     }
 
     function updateConfig() {
-        if(!state.config) state.config = JSON.parse(JSON.stringify(initialData.config));
-        
-        state.config.semesters = parseInt(document.getElementById('conf-semesters').value) || 9;
-        state.config.minC = parseFloat(document.getElementById('conf-min').value) || 14;
-        state.config.maxC = parseFloat(document.getElementById('conf-max').value) || 16;
-        state.config.divC = parseFloat(document.getElementById('conf-div').value) || 3; 
-        state.config.weeks = parseFloat(document.getElementById('conf-weeks').value) || 16;
-        
-        persistState();
-        renderBoard();
-        drawConnections();
-        updateAnalyticsPanel();
-    }
+      if(!state.config) state.config = JSON.parse(JSON.stringify(initialData.config));
+      
+      const oldSemesters = state.config.semesters;
+      const newSemesters = parseInt(document.getElementById('conf-semesters').value) || 9;
+  
+      // Verificar si está reduciendo la cantidad de semestres
+      if (newSemesters < oldSemesters) {
+          const removedLevelIds = state.levels.slice(newSemesters).map(l => l.id);
+          const affectedSubjects = state.subjects.filter(s => removedLevelIds.includes(s.level));
+  
+          if (affectedSubjects.length > 0) {
+              const namesList = affectedSubjects.map(s => `• ${s.name}`).join('\n');
+              const msg = `⚠️ Hay ${affectedSubjects.length} materia(s) en los periodos que se van a ocultar:\n\n${namesList}\n\nSi continúas, estas materias y sus conexiones se eliminarán.\nSi no deseas perderlas, haz clic en "Cancelar" y muévelas primero a un nivel inferior.\n\n¿Deseas eliminarlas y reducir a ${newSemesters} semestres?`;
+  
+              if (!confirm(msg)) {
+                  // Revertir el selector si el usuario cancela
+                  document.getElementById('conf-semesters').value = oldSemesters;
+                  return;
+              }
+  
+              // Guardar en historial (para poder deshacer con Ctrl+Z) y eliminar materias afectadas
+              saveStateToHistory();
+              const affectedIds = affectedSubjects.map(s => s.id);
+              state.subjects = state.subjects.filter(s => !affectedIds.includes(s.id));
+              state.connections = state.connections.filter(c => !affectedIds.includes(c.from) && !affectedIds.includes(c.to));
+              showToast(`Se eliminaron ${affectedSubjects.length} materia(s) de los periodos removidos.`, 'info');
+          }
+      }
+  
+      state.config.semesters = newSemesters;
+      state.config.minC = parseFloat(document.getElementById('conf-min').value) || 14;
+      state.config.maxC = parseFloat(document.getElementById('conf-max').value) || 16;
+      state.config.divC = parseFloat(document.getElementById('conf-div').value) || 3; 
+      state.config.weeks = parseFloat(document.getElementById('conf-weeks').value) || 16;
+      
+      persistState();
+      renderBoard();
+      drawConnections();
+      updateAnalyticsPanel();
+  }
 
     window.toggleCodeInput = function() {
         const isNew = document.getElementById('edit-is-new').checked;
@@ -994,7 +1029,9 @@
             Array.from(selectEl.options).forEach((opt, idx) => {
                 let disabled = false;
 
-                if (codeInput === 'IDIG2012') {
+                if (idx >= totalLvl) {
+                    disabled = true;
+                } else if (codeInput === 'IDIG2012') {
                     if (idx !== 1 && idx !== 2) disabled = true;
                 } else if (nameInput.startsWith('FUNDAMENTOS DE PROGRAMACIÓN') || nameInput.startsWith('FUNDAMENTOS DE PROGRAMACION')) {
                     if (idx > 2) disabled = true;
@@ -1206,7 +1243,7 @@
        document.getElementById('stat-creds').innerText = totalCredits.toFixed(1).replace('.0','');
        
        const horasSemestres = totalCredits * cfg.divC * cfg.weeks;
-       const baseCr = cfg.semesters === 9 ? 135 : 120;
+       const baseCr = cfg.semesters * 15;
        const horasProg = baseCr * cfg.divC * cfg.weeks;
        
        let hasWarnings = false;
@@ -1548,9 +1585,24 @@
     function renderSubtitleDropdownContent() {
       const container = document.getElementById('dropdown-subtitle');
       if (!catalogoGlobal) return;
-      let html = `<div class="dropdown-header">Facultades</div>`;
-      catalogoGlobal.facultades.forEach((facultad, index) => { html += `<a href="#" onclick="renderSubtitleCarreras(${index}, event)">${facultad.nombre} <span>➡️</span></a>`; });
+      let html = `
+        <a href="#" class="btn-primary-option" onclick="convertToNewCareer(event)">✨ Convertir en carrera nueva...</a>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-header">Cambiar malla base de comparación</div>
+      `;
+      catalogoGlobal.facultades.forEach((facultad, index) => {
+        html += `<a href="#" onclick="renderSubtitleCarreras(${index}, event)">${facultad.nombre} <span>➡️</span></a>`;
+      });
       container.innerHTML = html;
+    }
+    
+    function convertToNewCareer(event) {
+      if (event) { event.preventDefault(); event.stopPropagation(); }
+      closeAllDropdowns();
+      pendingExportAction = null;
+      pendingImportedData = null;
+      openCareerModal();
+      setTimeout(() => document.getElementById('modal-new-career-name').focus(), 50);
     }
 
     function renderSubtitleCarreras(indexFacultad, event) {
@@ -1600,17 +1652,16 @@
     function undo() {
       if (historyStack.length === 0) return;
       redoStack.push(JSON.stringify(state)); state = JSON.parse(historyStack.pop()); persistState();
-      pinnedSubjectId = null; updateUndoRedoButtons(); updateSubtitleUI(); updateAnalyticsPanel();
+      pinnedSubjectId = null; updateUndoRedoButtons(); updateSubtitleUI(); syncConfigUI(); updateAnalyticsPanel();
       if (state.baseCareer) { loadBaseCareerCodes(state.baseCareer); } else { baseSubjectCodes = []; renderBoard(); setTimeout(drawConnections, 200); }
     }
-
+    
     function redo() {
       if (redoStack.length === 0) return;
       historyStack.push(JSON.stringify(state)); state = JSON.parse(redoStack.pop()); persistState();
-      pinnedSubjectId = null; updateUndoRedoButtons(); updateSubtitleUI(); updateAnalyticsPanel();
+      pinnedSubjectId = null; updateUndoRedoButtons(); updateSubtitleUI(); syncConfigUI(); updateAnalyticsPanel();
       if (state.baseCareer) { loadBaseCareerCodes(state.baseCareer); } else { baseSubjectCodes = []; renderBoard(); setTimeout(drawConnections, 200); }
     }
-
     function updateUndoRedoButtons() {
       document.getElementById('btn-undo').disabled = (historyStack.length === 0); document.getElementById('btn-redo').disabled = (redoStack.length === 0);
     }
@@ -2239,7 +2290,7 @@
           state.config = { ...initialData.config, ...state.config };
           state.config.semesters = parseInt(state.config.semesters) || 9;
           
-          if (!state.levels || !Array.isArray(state.levels) || state.levels.length === 0) {
+          if (!state.levels || !Array.isArray(state.levels) || state.levels.length < initialData.levels.length) {
               state.levels = JSON.parse(JSON.stringify(initialData.levels));
           }
           
@@ -2391,10 +2442,18 @@
         }
       });
       
-      const optL500 = document.getElementById('opt-l500');
-      if(optL500) optL500.style.display = state.config.semesters === 9 ? 'block' : 'none';
-      const optL500_2 = document.getElementById('opt-l500-2');
-      if(optL500_2) optL500_2.style.display = state.config.semesters === 9 ? 'block' : 'none';
+      const show9 = state.config.semesters >= 9;
+      const show10 = state.config.semesters >= 10;
+      
+      ['opt-l500-1', 'opt-2-l500-1'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) { el.style.display = show9 ? 'block' : 'none'; el.disabled = !show9; }
+      });
+      
+      ['opt-l500-2', 'opt-2-l500-2'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) { el.style.display = show10 ? 'block' : 'none'; el.disabled = !show10; }
+      });
     }
 
     function createSubjectCard(subj) {
@@ -2527,12 +2586,19 @@
       let btnHtml = fixAction ? `<button class="btn-fix" onclick="fixSubject(event, '${subj.id}', '${fixAction}')">Corregir</button>` : '';
       const customTooltipHTML = warningMsg ? `<div class="custom-tooltip">${warningMsg}${btnHtml}</div>` : '';
 
-      let isNew = (upperCode.startsWith('NUEVO-')) || (state.baseCareer && baseSubjectCodes.length > 0 && !baseSubjectCodes.includes(upperCode));
+      const ignoredBadgeTypes = [
+        "PRÁCTICAS LABORALES", "PROYECTO INTEGRADOR", "PRÁCTICAS COMUNITARIAS",
+        "U DE INTEGRACIÓN CURRICULAR", "C. DE ARTE Y DEPORTES", "C. DE HUMANÍSTICA", "ITINERARIO"
+      ];
       
-      if (["PRÁCTICAS LABORALES", "PROYECTO INTEGRADOR", "PRÁCTICAS COMUNITARIAS", "U DE INTEGRACIÓN CURRICULAR", "C. DE ARTE Y DEPORTES", "C. DE HUMANÍSTICA", "ITINERARIO"].includes(subj.tipoMateria)) {
-          isNew = false;
+      let newBadgeHTML = '';
+      if (!ignoredBadgeTypes.includes(subj.tipoMateria)) {
+        if (upperCode.startsWith('NUEVO-')) {
+          newBadgeHTML = `<div class="badge-new" title="Materia nueva sin código en ESPOL">NUEVA</div>`;
+        } else if (state.baseCareer && baseSubjectCodes.length > 0 && !baseSubjectCodes.includes(upperCode)) {
+          newBadgeHTML = `<div class="badge-new badge-incorporated" title="Materia existente en ESPOL incorporada a esta carrera">INCORPORADA</div>`;
+        }
       }
-      const newBadgeHTML = isNew ? `<div class="badge-new" title="Materia creada en esta versión de la malla">NUEVA</div>` : '';
 
       let displayComponents = subj.components;
       if (["PRÁCTICAS COMUNITARIAS", "PRÁCTICAS LABORALES", "PROYECTO INTEGRADOR", "PRÁCTICAS EMPRESARIALES"].includes(subj.tipoMateria)) {
@@ -3249,10 +3315,7 @@
 
     function executeLoadData(importedData) {
       if (importedData.levels && importedData.subjects && importedData.connections) {
-        importedData.levels = [
-          { "id": "L100-1", "name": "NIVEL 100 - I" }, { "id": "L100-2", "name": "NIVEL 100 - II" }, { "id": "L200-1", "name": "NIVEL 200 - I" }, { "id": "L200-2", "name": "NIVEL 200 - II" },
-          { "id": "L300-1", "name": "NIVEL 300 - I" }, { "id": "L300-2", "name": "NIVEL 300 - II" }, { "id": "L400-1", "name": "NIVEL 400 - I" }, { "id": "L400-2", "name": "NIVEL 400 - II" }, { "id": "L500-1", "name": "NIVEL 500 - I" }
-        ];
+        importedData.levels = JSON.parse(JSON.stringify(initialData.levels));
         
         if (!importedData.baseCareer) { pendingImportedData = importedData; openCareerModal(); return; }
         applyLoadedData(importedData);
@@ -3361,19 +3424,70 @@
     }
 
     function openCareerModal() {
-      const select = document.getElementById('modal-career-select'); select.innerHTML = '';
-      if (catalogoGlobal && catalogoGlobal.facultades) { catalogoGlobal.facultades.forEach(fac => { fac.carreras.forEach(car => { const opt = document.createElement('option'); opt.value = car.nombre; opt.textContent = `${car.nombre} (${fac.nombre})`; select.appendChild(opt); }); }); }
+      const select = document.getElementById('modal-career-select');
+      select.innerHTML = '';
+    
+      const newOpt = document.createElement('option');
+      newOpt.value = '__NUEVA__';
+      newOpt.textContent = '✨ Carrera nueva (sin malla base de comparación)';
+      select.appendChild(newOpt);
+    
+      if (catalogoGlobal && catalogoGlobal.facultades) {
+        catalogoGlobal.facultades.forEach(fac => {
+          fac.carreras.forEach(car => {
+            const opt = document.createElement('option');
+            opt.value = car.nombre;
+            opt.textContent = `${car.nombre} (${fac.nombre})`;
+            select.appendChild(opt);
+          });
+        });
+      }
+    
+      document.getElementById('modal-new-career-name').value = '';
+      toggleNewCareerInput();
       document.getElementById('career-modal-overlay').style.display = 'flex';
+    }
+    
+    function toggleNewCareerInput() {
+      const select = document.getElementById('modal-career-select');
+      const group = document.getElementById('new-career-name-group');
+      group.style.display = (select.value === '__NUEVA__') ? 'block' : 'none';
     }
 
     function closeCareerModal() { document.getElementById('career-modal-overlay').style.display = 'none'; }
 
     function confirmCareerSelection() {
-      const select = document.getElementById('modal-career-select'); const chosen = select.value; if (!chosen) return;
-      const action = pendingExportAction; const dataToLoad = pendingImportedData; closeCareerModal(); pendingExportAction = null; pendingImportedData = null;
-
-      if (dataToLoad) { dataToLoad.baseCareer = chosen; applyLoadedData(dataToLoad); } 
-      else { state.baseCareer = chosen; persistState(); updateSubtitleUI(); loadBaseCareerCodes(chosen); if (action === 'json') { exportJSON(); } else if (action === 'excel') { procesarYDescargarExcel(); } }
+      const select = document.getElementById('modal-career-select');
+      let chosen = select.value;
+      if (!chosen) return;
+    
+      if (chosen === '__NUEVA__') {
+        const customName = document.getElementById('modal-new-career-name').value.trim().toUpperCase();
+        if (!customName) {
+          showToast('Por favor, ingresa el nombre de la nueva carrera.', 'error');
+          return;
+        }
+        chosen = customName;
+      }
+    
+      const action = pendingExportAction;
+      const dataToLoad = pendingImportedData;
+      closeCareerModal();
+      pendingExportAction = null;
+      pendingImportedData = null;
+    
+      if (dataToLoad) {
+        dataToLoad.baseCareer = chosen;
+        applyLoadedData(dataToLoad);
+      } else {
+        state.baseCareer = chosen;
+        persistState();
+        updateSubtitleUI();
+        loadBaseCareerCodes(chosen);
+        if (action === 'json') { exportJSON(); }
+        else if (action === 'excel') { procesarYDescargarExcel(); }
+        else { showToast(`Malla configurada como: ${chosen}`, 'success'); }
+      }
     }
 
     async function exportJSON() {
@@ -3383,7 +3497,12 @@
         catalogoGlobal.facultades.forEach(f => {
           f.carreras.forEach(c => { if (c.nombre === state.baseCareer) { baseRuta = c.ruta; } });
         });
-        if (baseRuta) { fileName = baseRuta.split('/').pop(); }
+        if (baseRuta) {
+          fileName = baseRuta.split('/').pop();
+        } else {
+          const cleanFileName = state.baseCareer.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '_');
+          fileName = `malla_${cleanFileName}.json`;
+        }
       }
 
       const jsonStr = JSON.stringify(state, null, 2);
@@ -3673,16 +3792,16 @@
           setCachedResult(worksheet, worksheet.getCell(baseRow + 3, 83).address, levelCreds);
         }
 
-        setCachedResult(worksheet, 'CG56', globalACD);
-        setCachedResult(worksheet, 'CG57', globalAPE);
-        setCachedResult(worksheet, 'CG58', globalAA);
-        setCachedResult(worksheet, 'CG59', pracEmp);
-        setCachedResult(worksheet, 'CG60', pracCom);
-        setCachedResult(worksheet, 'CG61', intCur);
-        setCachedResult(worksheet, 'CG62', globalACD + globalAPE + globalAA + pracEmp + pracCom + intCur);
-        setCachedResult(worksheet, 'CG63', globalCreds);
+        setCachedResult(worksheet, 'CG61', globalACD);
+        setCachedResult(worksheet, 'CG62', globalAPE);
+        setCachedResult(worksheet, 'CG63', globalAA);
+        setCachedResult(worksheet, 'CG64', pracEmp);
+        setCachedResult(worksheet, 'CG65', pracCom);
+        setCachedResult(worksheet, 'CG66', intCur);
+        setCachedResult(worksheet, 'CG67', globalACD + globalAPE + globalAA + pracEmp + pracCom + intCur);
+        setCachedResult(worksheet, 'CG68', globalCreds);
 
-        const maxTemplateSemesters = 9; 
+        const maxTemplateSemesters = 10; 
         if (state.config.semesters < maxTemplateSemesters) {
             const startRowHide = 9 + (state.config.semesters * 5);
             const numRowsToHide = (maxTemplateSemesters - state.config.semesters) * 5;
@@ -3816,7 +3935,7 @@
             let sumWebACD = 0, sumWebAPE = 0, sumWebAA = 0, sumWebCreds = 0;
 
             allDarSubjects.forEach(item => {
-                if (currentRow3 > 82) return; 
+                if (currentRow3 > 97) return; 
 
                 let web = item.web;
                 let base = item.base;
@@ -3932,18 +4051,18 @@
                 currentRow3++;
             });
 
-            let row83 = sheetDar.getRow(83);
-            setCachedResult(sheetDar, row83.getCell(6).address, sumBaseACD);
-            setCachedResult(sheetDar, row83.getCell(7).address, sumBaseAPE);
-            setCachedResult(sheetDar, row83.getCell(8).address, sumBaseAA);
-            setCachedResult(sheetDar, row83.getCell(9).address, sumBaseCreds);
+            let row98 = sheetDar.getRow(98);
+            setCachedResult(sheetDar, row98.getCell(6).address, sumBaseACD);
+            setCachedResult(sheetDar, row98.getCell(7).address, sumBaseAPE);
+            setCachedResult(sheetDar, row98.getCell(8).address, sumBaseAA);
+            setCachedResult(sheetDar, row98.getCell(9).address, sumBaseCreds);
+            
+            setCachedResult(sheetDar, row98.getCell(11).address, sumWebACD);
+            setCachedResult(sheetDar, row98.getCell(12).address, sumWebAPE);
+            setCachedResult(sheetDar, row98.getCell(13).address, sumWebAA);
+            setCachedResult(sheetDar, row98.getCell(14).address, sumWebCreds);
 
-            setCachedResult(sheetDar, row83.getCell(11).address, sumWebACD);
-            setCachedResult(sheetDar, row83.getCell(12).address, sumWebAPE);
-            setCachedResult(sheetDar, row83.getCell(13).address, sumWebAA);
-            setCachedResult(sheetDar, row83.getCell(14).address, sumWebCreds);
-
-            for (let r = currentRow3; r <= 82; r++) {
+            for (let r = currentRow3; r <= 97; r++) {
                 let row = sheetDar.getRow(r);
                 row.hidden = true;
                 row.getCell(1).value = null; row.getCell(2).value = null; row.getCell(3).value = null; row.getCell(4).value = null;
@@ -4009,8 +4128,11 @@
                 }
             }
 
-            if (state.config.semesters === 8) {
-                for (let r = 34; r <= 36; r++) {
+            const maxIngSemesters = 10;
+            if (state.config.semesters < maxIngSemesters) {
+                const startHideRow = 10 + (state.config.semesters * 3);
+                const endHideRow = 10 + (maxIngSemesters * 3) - 1; // Fila 39
+                for (let r = startHideRow; r <= endHideRow; r++) {
                     sheetMallaIng.getRow(r).hidden = true;
                     for (let c = 2; c <= 64; c++) {
                         sheetMallaIng.getCell(r, c).value = null;
