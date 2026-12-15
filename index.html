@@ -699,6 +699,22 @@
     </div>
   </div>
 
+  <!-- MODAL DE ADVERTENCIA AL REDUCIR SEMESTRES -->
+  <div class="modal-overlay" id="reduce-semesters-modal-overlay" onclick="cancelReduceSemesters()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h2 style="color: #dc2626; margin-top: 0;">⚠️ Reducir Periodos Académicos</h2>
+      <p style="font-size: 0.9em; color: #475569; line-height: 1.4;">
+        Las siguientes materias están en los periodos que se van a eliminar. Si continúas, se borrarán junto con sus conexiones.<br><br>
+        Si no deseas perderlas, haz clic en <b>Cancelar</b> y muévelas primero a un nivel inferior:
+      </p>
+      <ul id="reduce-semesters-list" style="font-size: 0.85em; color: #0f172a; max-height: 160px; overflow-y: auto; background: #fef2f2; padding: 12px 12px 12px 30px; border-radius: 6px; border: 1px solid #fca5a5; margin-bottom: 20px;"></ul>
+      <div class="modal-actions">
+        <button onclick="cancelReduceSemesters()">Cancelar</button>
+        <button onclick="confirmReduceSemesters()" style="background-color: #dc2626; color: white;">Eliminar y reducir</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="modal-overlay">
     <div class="modal" id="edit-modal-box" onclick="event.stopPropagation()">
       <h2 id="modal-title">Agregar Nueva Materia</h2>
@@ -906,6 +922,7 @@
     let pendingMove = null; 
     let pendingDeleteConn = null;
     let pendingLoadData = null; 
+    let pendingSemesterChange = null;
     let baseSubjectCodes = [];
     
     let ghostState = 'IDLE'; 
@@ -959,46 +976,63 @@
     }
 
     function updateConfig() {
-      if(!state.config) state.config = JSON.parse(JSON.stringify(initialData.config));
-      
-      const oldSemesters = state.config.semesters;
-      const newSemesters = parseInt(document.getElementById('conf-semesters').value) || 9;
-  
-      // Verificar si está reduciendo la cantidad de semestres
-      if (newSemesters < oldSemesters) {
-          const removedLevelIds = state.levels.slice(newSemesters).map(l => l.id);
-          const affectedSubjects = state.subjects.filter(s => removedLevelIds.includes(s.level));
-  
-          if (affectedSubjects.length > 0) {
-              const namesList = affectedSubjects.map(s => `• ${s.name}`).join('\n');
-              const msg = `⚠️ Hay ${affectedSubjects.length} materia(s) en los periodos que se van a ocultar:\n\n${namesList}\n\nSi continúas, estas materias y sus conexiones se eliminarán.\nSi no deseas perderlas, haz clic en "Cancelar" y muévelas primero a un nivel inferior.\n\n¿Deseas eliminarlas y reducir a ${newSemesters} semestres?`;
-  
-              if (!confirm(msg)) {
-                  // Revertir el selector si el usuario cancela
-                  document.getElementById('conf-semesters').value = oldSemesters;
-                  return;
-              }
-  
-              // Guardar en historial (para poder deshacer con Ctrl+Z) y eliminar materias afectadas
-              saveStateToHistory();
-              const affectedIds = affectedSubjects.map(s => s.id);
-              state.subjects = state.subjects.filter(s => !affectedIds.includes(s.id));
-              state.connections = state.connections.filter(c => !affectedIds.includes(c.from) && !affectedIds.includes(c.to));
-              showToast(`Se eliminaron ${affectedSubjects.length} materia(s) de los periodos removidos.`, 'info');
-          }
-      }
-  
-      state.config.semesters = newSemesters;
-      state.config.minC = parseFloat(document.getElementById('conf-min').value) || 14;
-      state.config.maxC = parseFloat(document.getElementById('conf-max').value) || 16;
-      state.config.divC = parseFloat(document.getElementById('conf-div').value) || 3; 
-      state.config.weeks = parseFloat(document.getElementById('conf-weeks').value) || 16;
-      
-      persistState();
-      renderBoard();
-      drawConnections();
-      updateAnalyticsPanel();
-  }
+        if(!state.config) state.config = JSON.parse(JSON.stringify(initialData.config));
+        
+        const oldSemesters = state.config.semesters;
+        const newSemesters = parseInt(document.getElementById('conf-semesters').value) || 9;
+    
+        if (newSemesters < oldSemesters) {
+            const removedLevelIds = state.levels.slice(newSemesters).map(l => l.id);
+            const affectedSubjects = state.subjects.filter(s => removedLevelIds.includes(s.level));
+    
+            if (affectedSubjects.length > 0) {
+                pendingSemesterChange = { oldSemesters, newSemesters, affectedSubjects };
+                const listEl = document.getElementById('reduce-semesters-list');
+                listEl.innerHTML = affectedSubjects.map(s => `<li><b>${s.name}</b></li>`).join('');
+                document.getElementById('reduce-semesters-modal-overlay').style.display = 'flex';
+                return;
+            }
+        }
+        if (newSemesters !== oldSemesters) saveStateToHistory();
+        applyConfigChanges(newSemesters);
+    }
+    
+    function cancelReduceSemesters() {
+        if (pendingSemesterChange) {
+            document.getElementById('conf-semesters').value = pendingSemesterChange.oldSemesters;
+            pendingSemesterChange = null;
+        }
+        document.getElementById('reduce-semesters-modal-overlay').style.display = 'none';
+    }
+    
+    function confirmReduceSemesters() {
+        if (!pendingSemesterChange) return;
+        const { newSemesters, affectedSubjects } = pendingSemesterChange;
+    
+        saveStateToHistory();
+        const affectedIds = affectedSubjects.map(s => s.id);
+        state.subjects = state.subjects.filter(s => !affectedIds.includes(s.id));
+        state.connections = state.connections.filter(c => !affectedIds.includes(c.from) && !affectedIds.includes(c.to));
+    
+        pendingSemesterChange = null;
+        document.getElementById('reduce-semesters-modal-overlay').style.display = 'none';
+        showToast(`Se eliminaron ${affectedSubjects.length} materia(s) de los periodos removidos.`, 'info');
+    
+        applyConfigChanges(newSemesters);
+    }
+    
+    function applyConfigChanges(newSemesters) {
+        state.config.semesters = newSemesters;
+        state.config.minC = parseFloat(document.getElementById('conf-min').value) || 14;
+        state.config.maxC = parseFloat(document.getElementById('conf-max').value) || 16;
+        state.config.divC = parseFloat(document.getElementById('conf-div').value) || 3; 
+        state.config.weeks = parseFloat(document.getElementById('conf-weeks').value) || 16;
+    
+        persistState();
+        renderBoard();
+        drawConnections();
+        updateAnalyticsPanel();
+    }
 
     window.toggleCodeInput = function() {
         const isNew = document.getElementById('edit-is-new').checked;
@@ -1150,6 +1184,14 @@
             if (correctComps) {
                 subj.components = correctComps.comp;
                 subj.sum = correctComps.sum;
+            }
+        } else if (fixType === 'move_last_level') {
+            const cfg = state.config || initialData.config;
+            const lastLvl = state.levels[cfg.semesters - 1].id;
+            if (!moveSubjectToLevelHelper(subj, lastLvl)) {
+                historyStack.pop();
+                updateUndoRedoButtons();
+                return;
             }
         }
         
@@ -1623,6 +1665,7 @@
 
     function changeBaseCareerFromSubmenu(careerName, event) {
       if (event) { event.preventDefault(); event.stopPropagation(); }
+      saveStateToHistory();
       state.baseCareer = careerName; persistState(); updateSubtitleUI(); closeAllDropdowns(); loadBaseCareerCodes(careerName);
       showToast(`Malla base actualizada a: ${careerName}`, 'success');
     }
@@ -2527,11 +2570,25 @@
                warningMsg = 'Formato de horas inválido.';
           }
       } else if (subj.tipoMateria === 'U DE INTEGRACIÓN CURRICULAR') {
-           const hasPi = state.subjects.some(s => s.tipoMateria === 'PROYECTO INTEGRADOR');
-           if (!hasPi) {
-               fixAction = 'add_pi';
-               warningMsg = 'Falta generar el Proyecto Integrador correspondiente.';
-           }
+          const cfg = state.config || initialData.config;
+          const lastLevelId = state.levels[cfg.semesters - 1].id;
+          const hasPi = state.subjects.some(s => s.tipoMateria === 'PROYECTO INTEGRADOR');
+      
+          if (subj.level !== lastLevelId) {
+              fixAction = 'move_last_level';
+              warningMsg = 'La Unidad de Integración Curricular debe ubicarse en el último nivel.';
+          } else if (!hasPi) {
+              fixAction = 'add_pi';
+              warningMsg = 'Falta generar el Proyecto Integrador correspondiente.';
+          }
+      } else if (subj.tipoMateria === 'PROYECTO INTEGRADOR') {
+          const cfg = state.config || initialData.config;
+          const lastLevelId = state.levels[cfg.semesters - 1].id;
+      
+          if (subj.level !== lastLevelId) {
+              fixAction = 'move_last_level';
+              warningMsg = 'El Proyecto Integrador debe ubicarse en el último nivel.';
+          }
       }
       
       // --- REGLA: Componentes de Ciencias Básicas y Especiales ---
@@ -3480,6 +3537,7 @@
         dataToLoad.baseCareer = chosen;
         applyLoadedData(dataToLoad);
       } else {
+        saveStateToHistory();
         state.baseCareer = chosen;
         persistState();
         updateSubtitleUI();
